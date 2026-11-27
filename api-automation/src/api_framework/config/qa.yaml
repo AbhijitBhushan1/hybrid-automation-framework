@@ -1,0 +1,24 @@
+base_url: "https://dummyjson.com"
+timeout: 30
+
+headers:
+  Accept: "application/json"
+  Content-Type: "application/json"
+
+retry:
+  rate_limit:
+    enabled: true
+    max_retries: 3
+    base_delay: 1
+    max_delay: 30
+    retry_methods:
+      - GET
+
+kafka:
+  enabled: false
+  bootstrap_servers: "localhost:9092"
+  consumer_group: "automation-test-group"
+  connection_timeout: 10
+  event_timeout: 30
+  poll_timeout: 30
+

@@ -1,0 +1,7 @@
+base_url: https://dummyjson.com
+
+timeout: 30
+
+headers:
+  Accept: "application/json"
+  Content-Type: "application/json"

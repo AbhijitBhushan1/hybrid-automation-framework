@@ -1,0 +1,297 @@
+
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DummyJSON Users API Response",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "users": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/User"
+      }
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "skip": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "required": [
+    "users",
+    "total",
+    "skip",
+    "limit"
+  ],
+  "$defs": {
+    "User": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "integer"
+        },
+        "firstName": {
+          "type": "string"
+        },
+        "lastName": {
+          "type": "string"
+        },
+        "maidenName": {
+          "type": "string"
+        },
+        "age": {
+          "type": "integer"
+        },
+        "gender": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string",
+          "format": "email"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "username": {
+          "type": "string"
+        },
+        "password": {
+          "type": "string"
+        },
+        "birthDate": {
+            "type": "string",
+            "pattern": "^[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}$"},
+        "image": {
+          "type": "string",
+          "format": "uri"
+        },
+        "bloodGroup": {
+          "type": "string"
+        },
+        "height": {
+          "type": "number"
+        },
+        "weight": {
+          "type": "number"
+        },
+        "eyeColor": {
+          "type": "string"
+        },
+        "hair": {
+          "$ref": "#/$defs/Hair"
+        },
+        "ip": {
+          "type": "string"
+        },
+        "macAddress": {
+          "type": "string"
+        },
+        "address": {
+          "$ref": "#/$defs/Address"
+        },
+        "university": {
+          "type": "string"
+        },
+        "bank": {
+          "$ref": "#/$defs/Bank"
+        },
+        "company": {
+          "$ref": "#/$defs/Company"
+        },
+        "ein": {
+          "type": "string"
+        },
+        "ssn": {
+          "type": "string"
+        },
+        "userAgent": {
+          "type": "string"
+        },
+        "crypto": {
+          "$ref": "#/$defs/Crypto"
+        },
+        "role": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "maidenName",
+        "age",
+        "gender",
+        "email",
+        "phone",
+        "username",
+        "password",
+        "birthDate",
+        "image",
+        "bloodGroup",
+        "height",
+        "weight",
+        "eyeColor",
+        "hair",
+        "ip",
+        "macAddress",
+        "address",
+        "university",
+        "bank",
+        "company",
+        "ein",
+        "ssn",
+        "userAgent",
+        "crypto",
+        "role"
+      ]
+    },
+    "Hair": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "color": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "color",
+        "type"
+      ]
+    },
+    "Coordinates": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lat": {
+          "type": "number"
+        },
+        "lng": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "lat",
+        "lng"
+      ]
+    },
+    "Address": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "address": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string"
+        },
+        "stateCode": {
+          "type": "string"
+        },
+        "postalCode": {
+          "type": "string"
+        },
+        "coordinates": {
+          "$ref": "#/$defs/Coordinates"
+        },
+        "country": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "address",
+        "city",
+        "state",
+        "stateCode",
+        "postalCode",
+        "coordinates",
+        "country"
+      ]
+    },
+    "Bank": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cardExpire": {
+          "type": "string"
+        },
+        "cardNumber": {
+          "type": "string"
+        },
+        "cardType": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "iban": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "cardExpire",
+        "cardNumber",
+        "cardType",
+        "currency",
+        "iban"
+      ]
+    },
+    "Company": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "department": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "address": {
+          "$ref": "#/$defs/Address"
+        }
+      },
+      "required": [
+        "department",
+        "name",
+        "title",
+        "address"
+      ]
+    },
+    "Crypto": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "coin": {
+          "type": "string"
+        },
+        "wallet": {
+          "type": "string"
+        },
+        "network": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "coin",
+        "wallet",
+        "network"
+      ]
+    }
+  }
+}

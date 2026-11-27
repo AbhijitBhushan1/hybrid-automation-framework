@@ -1,0 +1,56 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "api-automation-framework"
+version = "0.1.0"
+description = "Enterprise-grade API automation framework using Python, Pytest and HTTPX"
+requires-python = ">=3.14"
+dependencies = [
+    "httpx>=0.28.1",
+    "pydantic>=2.14.3",
+    "PyYAML>=6.0.3"
+]
+
+[project.optional-dependencies]
+dev = [
+   "httpx>=0.28.1",
+    "pydantic>=2.14.3",
+    "PyYAML>=6.0.3",
+    "jsonschema>=4.26.0",
+    "sqlalchemy>=2.0,<3.0",
+    "psycopg[binary]>=3.2,<4",
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.30,<1.0",
+    "python-dotenv>=1.0,<2.0",
+    "confluent-kafka",
+    "email-validator>=2.0,<3.0"
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+markers=["write: tests that create, update or delete data",
+"smoke: critical tests for quick health verification",  
+ "regression: broader tests for functional regression coverage"]
+
+addopts = [
+    "-v",
+    "-ra",
+    "--tb=long",
+    "--show-capture=all",
+    "--alluredir=allure-results"
+]
+
+log_level = "INFO"
+log_cli = false
+log_file = "reports/pytest.log"
+log_file_level = "INFO"
+log_file_format = "%(asctime)s [%(levelname)s] %(name)s: %(message)s"
+log_file_date_format = "%Y-%m-%d %H:%M:%S"
