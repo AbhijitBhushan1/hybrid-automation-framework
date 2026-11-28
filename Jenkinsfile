@@ -24,6 +24,17 @@ pipeline {
                 sh 'docker build -t automation-image ./api-automation'
             }
         }
+        stage('verify credential'){
+            steps{
+                withCredential([usernamepassword(
+                    credentialId:'demo-api-credentials',
+                    usernameVariable: 'API_USERNAME',
+                    passwordVariable: 'API_PASSWORD'
+                )]){
+                    sh 'echo "Credentials are available"'
+                }
+            }
+        }
         stage('Run Api Test'){
             steps{
                 sh 'docker run --rm automation-image python -m pytest --ignore=tests/api/test_kafka_consumer_integration.py'
