@@ -19,5 +19,11 @@ pipeline {
             }
         }
 
+        stage('Build Image'){
+            steps{
+                sh 'docker build -t automation-image ./api-automation'
+            }
+        }
+
     }
 }
