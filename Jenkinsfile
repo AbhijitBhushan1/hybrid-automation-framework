@@ -27,7 +27,7 @@ pipeline {
         stage('verify credential'){
             steps{
                 withCredentials([usernamePassword(
-                    credentialId:'demo-api-credentials',
+                    credentialsId:'demo-api-credentials',
                     usernameVariable: 'API_USERNAME',
                     passwordVariable: 'API_PASSWORD'
                 )]){
