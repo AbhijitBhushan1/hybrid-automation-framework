@@ -50,6 +50,9 @@ pipeline {
         stage('Run API Tests') {
             steps {
                 sh '''
+                    rm -rf "$WORKSPACE/allure-results"
+                    mkdir -p "$WORKSPACE/allure-results"
+
                     CONTAINER_NAME="api-test-${BUILD_NUMBER}"
 
                     docker create \
