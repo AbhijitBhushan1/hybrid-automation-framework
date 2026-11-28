@@ -21,12 +21,12 @@ def test_kafka_config_loads_from_qa_yaml():
 
 def test_kafka_config_rejects_empty_bootstrap_servers():
     with pytest.raises(ValueError, match="bootstrap_servers cannot be empty"):
-        KafkaConfig("", "test-group", 10, 30)
+        KafkaConfig("", "test-group", 10, 30,5)
 
 
 def test_kafka_config_rejects_empty_consumer_group():
     with pytest.raises(ValueError, match="consumer_group cannot be empty"):
-        KafkaConfig("localhost:9092", "", 10, 30)
+        KafkaConfig("localhost:9092", "", 10, 30,5)
 
 
 @pytest.mark.parametrize("timeout", [0, -1])
@@ -35,7 +35,7 @@ def test_kafka_config_rejects_invalid_connection_timeout(timeout):
         ValueError,
         match="connection_timeout must be greater than 0",
     ):
-        KafkaConfig("localhost:9092", "test-group", timeout, 30)
+        KafkaConfig("localhost:9092", "test-group", timeout, 30,5)
 
 
 @pytest.mark.parametrize("timeout", [0, -1])
@@ -44,7 +44,7 @@ def test_kafka_config_rejects_invalid_event_timeout(timeout):
         ValueError,
         match="event_timeout must be greater than 0",
     ):
-        KafkaConfig("localhost:9092", "test-group", 10, timeout)
+        KafkaConfig("localhost:9092", "test-group", 10, timeout,5)
         
 
 def test_kafka_producer_can_be_created_from_config():

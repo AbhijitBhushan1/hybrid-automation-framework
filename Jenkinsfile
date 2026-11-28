@@ -13,6 +13,11 @@ pipeline {
                  echo 'Jenkins pipeline is running successfully'
             }
         }
+        stage('Docker Environment Check'){
+            steps{
+                sh 'docker version'
+            }
+        }
 
     }
 }

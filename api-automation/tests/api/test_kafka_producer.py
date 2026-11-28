@@ -12,6 +12,7 @@ def test_kafka_producer_serializes_payload_to_json_bytes():
         consumer_group="test-group",
         connection_timeout=10,
         event_timeout=30,
+        poll_timeout=30
     )
 
     mock_producer = MagicMock()
@@ -54,6 +55,7 @@ def test_kafka_producer_delivery_failure():
         consumer_group="test-group",
         connection_timeout=10,
         event_timeout=30,
+        poll_timeout=30
     )
 
 
