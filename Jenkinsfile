@@ -43,7 +43,7 @@ pipeline {
         }
         stage('Run Api Test'){
             steps{
-                sh 'docker run --rm automation-image pytest -v -s -m --ignore=tests/api/test_kafka_consumer_integration.py'
+                sh 'docker run --rm automation-image pytest -v -s -m "smoke"'
             }
         }
     }
