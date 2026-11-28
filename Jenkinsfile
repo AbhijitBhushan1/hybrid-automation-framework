@@ -31,9 +31,12 @@ pipeline {
                     usernameVariable: 'API_USERNAME',
                     passwordVariable: 'API_PASSWORD'
                 )]){
-                    sh '''
-                test -n "$API_USERNAME" && echo "Username is available"
-                test -n "$API_PASSWORD" && echo "Password is available"
+                   sh '''
+                docker run --rm \
+                    -e API_USERNAME \
+                    -e API_PASSWORD \
+                    automation-image \
+                    python -c "import os; assert os.getenv('API_USERNAME'); assert os.getenv('API_PASSWORD'); print('Credentials available inside Docker')"
             '''
                 }
             }
