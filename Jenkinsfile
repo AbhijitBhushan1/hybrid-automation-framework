@@ -88,12 +88,15 @@ pipeline {
         }
     }
 
-    post {
-        always {
-            allure(
-                allureVersion: 'allure-report',
-                results: [[path: 'allure-results']]
-            )
-        }
+   post {
+    always {
+        sh 'mkdir -p /var/jenkins_home/allure-history/hybrid-framework-job'
+
+        allure(
+            allureVersion: 'allure-report',
+            results: [[path: 'allure-results']],
+            configPath: 'allurerc.json'
+        )
     }
+}
 }
