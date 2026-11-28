@@ -44,6 +44,7 @@ def test_auth_service_propagates_refresh_failure():
     login_handler.refresh.assert_called_once()
     
 
+@pytest.mark.smoke
 def test_concurrent_401_requests_refresh_token_only_once():
 
     login_handler = Mock()
