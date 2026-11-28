@@ -1,84 +1,97 @@
+
 pipeline {
 
     agent any
 
-    stages{
-        stage('checkout'){
+    stages {
+
+        stage('Checkout') {
             steps {
                 echo 'Repository checkout successful'
             }
         }
-        stage('Pipeline Verification'){
-            steps{
-                 echo 'Jenkins pipeline is running successfully'
+
+        stage('Pipeline Verification') {
+            steps {
+                echo 'Jenkins pipeline is running successfully'
             }
         }
-        stage('Docker Environment Check'){
-            steps{
+
+        stage('Docker Environment Check') {
+            steps {
                 sh 'docker version'
             }
         }
 
-        stage('Build Image'){
-            steps{
+        stage('Build Image') {
+            steps {
                 sh 'docker build -t automation-image ./api-automation'
             }
         }
-        stage('verify credential'){
-            steps{
+
+        stage('Verify Credential') {
+            steps {
                 withCredentials([usernamePassword(
-                    credentialsId:'demo-api-credentials',
+                    credentialsId: 'demo-api-credentials',
                     usernameVariable: 'API_USERNAME',
                     passwordVariable: 'API_PASSWORD'
-                )]){
-                   sh '''
-                docker run --rm \
-                    -e API_USERNAME \
-                    -e API_PASSWORD \
-                    automation-image \
-                    python -c "import os; assert os.getenv('API_USERNAME'); assert os.getenv('API_PASSWORD'); print('Credentials available inside Docker')"
-            '''
+                )]) {
+                    sh '''
+                        docker run --rm \
+                            -e API_USERNAME \
+                            -e API_PASSWORD \
+                            automation-image \
+                            python -c "import os; assert os.getenv('API_USERNAME'); assert os.getenv('API_PASSWORD'); print('Credentials available inside Docker')"
+                    '''
                 }
             }
         }
-        
-stage('Run API Tests') {
-    steps {
-        sh '''
-            CONTAINER_NAME="api-test-${BUILD_NUMBER}"
 
-            docker create \
-                --name "$CONTAINER_NAME" \
-                automation-image \
-                python -m pytest \
-                --alluredir=/allure-results \
-                --ignore=tests/api/test_kafka_consumer_integration.py
+        stage('Run API Tests') {
+            steps {
+                sh '''
+                    CONTAINER_NAME="api-test-${BUILD_NUMBER}"
 
-            set +e
+                    docker create \
+                        --name "$CONTAINER_NAME" \
+                        automation-image \
+                        python -m pytest \
+                        --alluredir=/allure-results \
+                        --ignore=tests/api/test_kafka_consumer_integration.py
 
-            docker start -a "$CONTAINER_NAME"
-            TEST_EXIT_CODE=$?
+                    set +e
 
-            mkdir -p "$WORKSPACE/allure-results"
+                    docker start -a "$CONTAINER_NAME"
+                    TEST_EXIT_CODE=$?
 
-            docker cp \
-                "$CONTAINER_NAME:/allure-results/." \
-                "$WORKSPACE/allure-results/"
+                    mkdir -p "$WORKSPACE/allure-results"
 
-            COPY_EXIT_CODE=$?
+                    docker cp \
+                        "$CONTAINER_NAME:/allure-results/." \
+                        "$WORKSPACE/allure-results/"
 
-            docker rm -f "$CONTAINER_NAME"
+                    COPY_EXIT_CODE=$?
 
-            if [ "$TEST_EXIT_CODE" -ne 0 ]; then
-                exit "$TEST_EXIT_CODE"
-            fi
+                    docker rm -f "$CONTAINER_NAME"
 
-            if [ "$COPY_EXIT_CODE" -ne 0 ]; then
-                exit "$COPY_EXIT_CODE"
-            fi
-        '''
+                    if [ "$TEST_EXIT_CODE" -ne 0 ]; then
+                        exit "$TEST_EXIT_CODE"
+                    fi
+
+                    if [ "$COPY_EXIT_CODE" -ne 0 ]; then
+                        exit "$COPY_EXIT_CODE"
+                    fi
+                '''
+            }
+        }
     }
-}
 
+    post {
+        always {
+            allure(
+                allureVersion: 'allure-report',
+                results: [[path: 'allure-results']]
+            )
+        }
     }
 }
