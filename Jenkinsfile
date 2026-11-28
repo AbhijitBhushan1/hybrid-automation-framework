@@ -31,7 +31,10 @@ pipeline {
                     usernameVariable: 'API_USERNAME',
                     passwordVariable: 'API_PASSWORD'
                 )]){
-                    sh 'echo "Credentials are available"'
+                    sh '''
+                test -n "$API_USERNAME" && echo "Username is available"
+                test -n "$API_PASSWORD" && echo "Password is available"
+            '''
                 }
             }
         }
