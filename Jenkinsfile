@@ -41,10 +41,44 @@ pipeline {
                 }
             }
         }
-        stage('Run Api Test'){
-            steps{
-                sh 'docker run --rm automation-image pytest -v -s -m "smoke"'
-            }
-        }
+        
+stage('Run API Tests') {
+    steps {
+        sh '''
+            CONTAINER_NAME="api-test-${BUILD_NUMBER}"
+
+            docker create \
+                --name "$CONTAINER_NAME" \
+                automation-image \
+                python -m pytest \
+                --alluredir=/allure-results \
+                --ignore=tests/api/test_kafka_consumer_integration.py
+
+            set +e
+
+            docker start -a "$CONTAINER_NAME"
+            TEST_EXIT_CODE=$?
+
+            mkdir -p "$WORKSPACE/allure-results"
+
+            docker cp \
+                "$CONTAINER_NAME:/allure-results/." \
+                "$WORKSPACE/allure-results/"
+
+            COPY_EXIT_CODE=$?
+
+            docker rm -f "$CONTAINER_NAME"
+
+            if [ "$TEST_EXIT_CODE" -ne 0 ]; then
+                exit "$TEST_EXIT_CODE"
+            fi
+
+            if [ "$COPY_EXIT_CODE" -ne 0 ]; then
+                exit "$COPY_EXIT_CODE"
+            fi
+        '''
+    }
+}
+
     }
 }
