@@ -57,7 +57,6 @@ pipeline {
                         automation-image \
                         python -m pytest \
                         --alluredir=/allure-results \
-                        --ignore=tests/api/test_kafka_consumer_integration.py
 
                     set +e
 
