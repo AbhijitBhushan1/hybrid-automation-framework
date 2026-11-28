@@ -97,6 +97,11 @@ pipeline {
             results: [[path: 'allure-results']],
             configPath: 'allurerc.json'
         )
+        archiveArtifacts(
+            artifacts: 'allure-results/**',
+            allowEmptyArchive: true,
+            fingerprint: true
+        )
     }
 }
 }
