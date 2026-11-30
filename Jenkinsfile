@@ -95,53 +95,83 @@ pipeline {
             }
         }
 
-        stage('Run API Tests') {
-            steps {
-                sh '''
-                    rm -rf "$WORKSPACE/allure-results"
-                    mkdir -p "$WORKSPACE/allure-results"
+        
+stage('Run API Tests') {
+    steps {
+        sh '''
+            rm -rf "$WORKSPACE/allure-results"
+            mkdir -p "$WORKSPACE/allure-results"
 
-                    CONTAINER_NAME="api-test-${BUILD_NUMBER}"
-                    if [ "$EFFECTIVE_TEST_TYPE" = "smoke" ]; then
+            CONTAINER_NAME="api-test-${BUILD_NUMBER}"
+
+            # Select pytest suite
+            case "$EFFECTIVE_TEST_TYPE" in
+                smoke)
                     PYTEST_MARKER="-m smoke"
-                    else
+                    ;;
+                regression)
                     PYTEST_MARKER="-m regression"
-                    fi
+                    ;;
+                release-verification)
+                    PYTEST_MARKER=""
+                    ;;
+                *)
+                    echo "Unsupported test type: $EFFECTIVE_TEST_TYPE"
+                    exit 2
+                    ;;
+            esac
 
-                    docker create \
-                        --name "$CONTAINER_NAME" \
-                        -e EFFECTIVE_ENV \
-                        automation-image \
-                        python -m pytest \
-                        --env "$EFFECTIVE_ENV" \
-                        $PYTEST_MARKER \
-                        --ignore=test_kafka_consumer_integration.py \
-                        --alluredir=/allure-results 
+            # Ensure cleanup even if the shell exits unexpectedly
+            trap 'docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true' EXIT
 
-                    set +e
+            # Create test container
+            docker create \
+                --name "$CONTAINER_NAME" \
+                -e EFFECTIVE_ENV \
+                automation-image \
+                python -m pytest \
+                --env "$EFFECTIVE_ENV" \
+                $PYTEST_MARKER \
+                --ignore=test_kafka_consumer_integration.py \
+                --alluredir=/allure-results
 
-                    docker start -a "$CONTAINER_NAME"
-                    TEST_EXIT_CODE=$?
+            set +e
 
-                    docker cp \
-                        "$CONTAINER_NAME:/allure-results/." \
-                        "$WORKSPACE/allure-results/"
+            # Run tests and capture the original pytest exit code
+            docker start -a "$CONTAINER_NAME"
+            TEST_EXIT_CODE=$?
 
-                    COPY_EXIT_CODE=$?
+            # Copy Allure results even when tests fail
+            docker cp \
+                "$CONTAINER_NAME:/allure-results/." \
+                "$WORKSPACE/allure-results/"
+            COPY_EXIT_CODE=$?
 
-                    docker rm -f "$CONTAINER_NAME"
+            # Explicit cleanup
+            docker rm -f "$CONTAINER_NAME"
+            CLEANUP_EXIT_CODE=$?
 
-                    if [ "$TEST_EXIT_CODE" -ne 0 ]; then
-                        exit "$TEST_EXIT_CODE"
-                    fi
+            # Disable the EXIT trap after explicit cleanup
+            trap - EXIT
 
-                    if [ "$COPY_EXIT_CODE" -ne 0 ]; then
-                        exit "$COPY_EXIT_CODE"
-                    fi
-                '''
-            }
-        }
+            set -e
+
+            # Preserve test failure as the primary failure
+            if [ "$TEST_EXIT_CODE" -ne 0 ]; then
+                exit "$TEST_EXIT_CODE"
+            fi
+
+            if [ "$COPY_EXIT_CODE" -ne 0 ]; then
+                exit "$COPY_EXIT_CODE"
+            fi
+
+            if [ "$CLEANUP_EXIT_CODE" -ne 0 ]; then
+                exit "$CLEANUP_EXIT_CODE"
+            fi
+        '''
     }
+}
+
 
    post {
     always {
