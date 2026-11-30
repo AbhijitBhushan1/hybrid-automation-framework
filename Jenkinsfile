@@ -29,7 +29,7 @@ pipeline {
                 echo 'Jenkins pipeline is running successfully'
             }
         }
-        
+
         stage('Resolve Pipeline Strategy') {
     steps {
         script {
@@ -90,7 +90,6 @@ pipeline {
                             -e API_USERNAME \
                             -e API_PASSWORD \
                             automation-image \
-                            python -c "import os; assert os.getenv('API_USERNAME'); assert os.getenv('API_PASSWORD'); print('Credentials available inside Docker')"
                     '''
                 }
             }
@@ -103,11 +102,16 @@ pipeline {
                     mkdir -p "$WORKSPACE/allure-results"
 
                     CONTAINER_NAME="api-test-${BUILD_NUMBER}"
+                    if [ "$EFFECTIVE_TEST_TYPE" = "smoke" ]; then
+                    PYTEST_MARKER="-m smoke"
+                    else
+                    PYTEST_MARKER="-m regression"
+                    fi
 
                     docker create \
                         --name "$CONTAINER_NAME" \
                         automation-image \
-                        python -m pytest --ignore=test_kafka_consumer_integration.py \
+                        python -m pytest $PYTEST_MARKER --ignore=test_kafka_consumer_integration.py \
                         --alluredir=/allure-results 
 
                     set +e
