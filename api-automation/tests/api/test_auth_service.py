@@ -6,6 +6,8 @@ from api_framework.auth.auth_service import AuthService
 from datetime import datetime, timedelta, timezone
 from api_framework.auth.token_manager import TokenManager
 
+
+@pytest.mark.regression
 def test_auth_service_propagates_refresh_failure():
 
     login_handler = Mock()
