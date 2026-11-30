@@ -2,6 +2,19 @@
 pipeline {
 
     agent any
+    parameters {
+    choice(
+        name: 'ENV',
+        choices: ['AUTO', 'qa', 'staging', 'prod'],
+        description: 'Target environment'
+    )
+
+    choice(
+        name: 'TEST_TYPE',
+        choices: ['AUTO', 'smoke', 'regression', 'release-verification'],
+        description: 'Test suite to execute'
+    )
+}
 
     stages {
 
@@ -16,6 +29,42 @@ pipeline {
                 echo 'Jenkins pipeline is running successfully'
             }
         }
+        
+        stage('Resolve Pipeline Strategy') {
+    steps {
+        script {
+            def branch = env.BRANCH_NAME
+            def effectiveEnv = 'qa'
+            def effectiveTestType = 'smoke'
+
+            if (branch == 'main') {
+                effectiveEnv = 'staging'
+                effectiveTestType = 'release-verification'
+            } else if (branch.startsWith('release/')) {
+                effectiveEnv = 'staging'
+                effectiveTestType = 'regression'
+            } else if (branch == 'develop') {
+                effectiveEnv = 'qa'
+                effectiveTestType = 'smoke'
+            }
+
+            if (params.ENV != 'AUTO') {
+                effectiveEnv = params.ENV
+            }
+
+            if (params.TEST_TYPE != 'AUTO') {
+                effectiveTestType = params.TEST_TYPE
+            }
+
+            env.EFFECTIVE_ENV = effectiveEnv
+            env.EFFECTIVE_TEST_TYPE = effectiveTestType
+
+            echo "Branch: ${branch}"
+            echo "Environment: ${env.EFFECTIVE_ENV}"
+            echo "Test Type: ${env.EFFECTIVE_TEST_TYPE}"
+        }
+    }
+}
 
         stage('Docker Environment Check') {
             steps {
