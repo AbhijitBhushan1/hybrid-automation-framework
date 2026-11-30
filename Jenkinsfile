@@ -111,11 +111,11 @@ pipeline {
                     docker create \
                         --name "$CONTAINER_NAME" \
                         -e EFFECTIVE_ENV \
-                        -e EFFECTIVE_TEST_TYPE \
                         automation-image \
+                        python -m pytest \
                         --env "$EFFECTIVE_ENV" \
                         $PYTEST_MARKER \
-                        python -m pytest $PYTEST_MARKER --ignore=test_kafka_consumer_integration.py \
+                        --ignore=test_kafka_consumer_integration.py \
                         --alluredir=/allure-results 
 
                     set +e
