@@ -8,7 +8,6 @@ from api_framework.kafka.kafka_config import KafkaConfig
 from api_framework.kafka.kafka_consumer import KafkaConsumer
 from api_framework.utils.config_loader import load_config
 
-pytest.skip("Skipping entire module", allow_module_level=True)
 
 def test_create_user_api_publishes_kafka_event():
     # Load Kafka connection settings from QA configuration.
