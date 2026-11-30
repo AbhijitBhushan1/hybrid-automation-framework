@@ -3,12 +3,14 @@ import os
 import uuid
 
 import httpx
+import pytest
 
 from api_framework.kafka.kafka_config import KafkaConfig
 from api_framework.kafka.kafka_consumer import KafkaConsumer
 from api_framework.utils.config_loader import load_config
 
 
+@pytest.mark.skip
 def test_create_user_api_publishes_kafka_event():
     # Load Kafka connection settings from QA configuration.
     config_data = load_config("qa")

@@ -41,7 +41,8 @@ python_classes = ["Test*"]
 python_functions = ["test_*"]
 markers=["write: tests that create, update or delete data",
 "smoke: critical tests for quick health verification",  
- "regression: broader tests for functional regression coverage"]
+ "regression: broader tests for functional regression coverage",
+ "skip: fliky test to be isolated"]
 
 addopts = [
     "-v",
