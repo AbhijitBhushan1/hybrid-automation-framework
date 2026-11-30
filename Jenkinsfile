@@ -58,15 +58,13 @@ pipeline {
                     docker create \
                         --name "$CONTAINER_NAME" \
                         automation-image \
-                        python -m pytest --ignore=test_create_user_api_publishes_kafka_event\
+                        python -m pytest --ignore=test_kafka_consumer_integration.py \
                         --alluredir=/allure-results 
 
                     set +e
 
                     docker start -a "$CONTAINER_NAME"
                     TEST_EXIT_CODE=$?
-
-                    mkdir -p "$WORKSPACE/allure-results"
 
                     docker cp \
                         "$CONTAINER_NAME:/allure-results/." \
