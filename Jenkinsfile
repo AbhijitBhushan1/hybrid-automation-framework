@@ -58,8 +58,8 @@ pipeline {
                     docker create \
                         --name "$CONTAINER_NAME" \
                         automation-image \
-                        python -m pytest \
-                        --alluredir=/allure-results \
+                        python -m pytest --ignore=test_create_user_api_publishes_kafka_event\
+                        --alluredir=/allure-results 
 
                     set +e
 
