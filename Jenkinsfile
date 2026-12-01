@@ -77,6 +77,39 @@
                     sh 'docker build -t automation-image ./api-automation'
                 }
             }
+            stage('Tag image'){
+                steps {
+                    script{
+                        env.DOCKERHUB_IMAGE='abhijitbhushan/hybrid-automation'
+                        env.IMAGE_TAG=env.BUILD_NUMBER
+
+                        sh'''
+                        docker tag automation-image \
+                        "${DOCKERHUB_IMAGE}:${IMAGE_TAG}"
+                        '''
+                        echo "Image tagged as: $DOCKERHUB_IMAGE:$IMAGE_TAG"
+                    }
+                }
+            }
+            stage('Push image to repo'){
+                steps{
+                    withCredentials([usernamePassword(
+                        credentialsId:'dockerhub-credentials',
+                        usernameVariable:'DOCKERHUB_USERNAME',
+                        passwordVariable:'DOCKERHUB_TOKEN'
+                    )]) {
+                        sh '''
+                        set +x
+                        echo "$DOCKERHUB_TOKEN"|docker login \
+                        -u "$DOCKERHUB_USERNAME" \
+                        --password-stdin
+                        docker push "$DOCKERHUB_IMAGE:$IMAGE_TAG"
+                        docker logout
+                        '''
+
+                    }
+                }
+            }
 
             stage('Verify Credential') {
     steps {
