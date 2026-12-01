@@ -5,9 +5,6 @@ pipeline {
     environment {
         KUBECONFIG = '/var/jenkins_home/kubeconfig'
         DOCKERHUB_IMAGE = 'abhijitbhushan/hybrid-automation'
-
-        // Change this only if metadata.name in
-        // allure-reader-pod.yaml is different.
         ALLURE_READER_POD = 'allure-reader'
     }
 
@@ -38,7 +35,7 @@ pipeline {
             steps {
                 echo 'Jenkins pipeline is running successfully'
             }
-        }
+            }
 
         stage('Resolve Pipeline Strategy') {
             steps {
@@ -84,7 +81,11 @@ pipeline {
 
         stage('Build Image') {
             steps {
-                sh 'docker build -t automation-image ./api-automation'
+                sh '''
+                    docker build \
+                        -t automation-image \
+                        ./api-automation
+                '''
             }
         }
 
@@ -173,7 +174,8 @@ pipeline {
                             ;;
                     esac
 
-                    # Clear previous Allure results from the PVC
+                    echo "Cleaning previous Allure results"
+
                     kubectl wait \
                         --for=condition=Ready \
                         "pod/$ALLURE_READER_POD" \
@@ -182,7 +184,8 @@ pipeline {
                     kubectl exec "$ALLURE_READER_POD" -- \
                         sh -c 'rm -rf /allure-results/*'
 
-                    # Render the Kubernetes Job template
+                    echo "Rendering Kubernetes Job manifest"
+
                     sed \
                         -e "s|\\\${BUILD_NUMBER}|${BUILD_NUMBER}|g" \
                         -e "s|\\\${IMAGE_TAG}|${IMAGE_TAG}|g" \
@@ -191,7 +194,7 @@ pipeline {
                         infrastructure/kubernetes/test-job.yaml \
                         > test-job-rendered.yaml
 
-                    echo "Applying Kubernetes Job: $K8S_JOB"
+                    echo "Applying Job: $K8S_JOB"
 
                     kubectl apply -f test-job-rendered.yaml
                 '''
@@ -201,7 +204,7 @@ pipeline {
         stage('Verify Kubernetes Image Pull') {
             steps {
                 sh '''
-                    echo "Waiting for Kubernetes image pull..."
+                    echo "Waiting for Kubernetes to pull Docker Hub image"
 
                     for i in $(seq 1 60); do
                         POD_NAME=$(kubectl get pods \
@@ -216,7 +219,7 @@ pipeline {
 
                             if [ -n "$IMAGE_ID" ]; then
                                 echo "Image pulled successfully"
-                                echo "$IMAGE_ID"
+                                echo "Image ID: $IMAGE_ID"
                                 exit 0
                             fi
 
@@ -235,8 +238,13 @@ pipeline {
                     done
 
                     echo "Image pull verification timed out"
+
                     kubectl get pods -l job-name="$K8S_JOB"
-                    kubectl describe pod "$POD_NAME"
+
+                    if [ -n "$POD_NAME" ]; then
+                        kubectl describe pod "$POD_NAME"
+                    fi
+
                     exit 1
                 '''
             }
@@ -273,8 +281,11 @@ pipeline {
 
                     JOB_EXIT_CODE=$?
 
-                    echo "Kubernetes test logs:"
-                    kubectl logs "job/$K8S_JOB" --all-containers=true
+                    echo "Kubernetes test logs"
+
+                    kubectl logs \
+                        "job/$K8S_JOB" \
+                        --all-containers=true
 
                     if [ "$JOB_EXIT_CODE" -ne 0 ]; then
                         echo "Kubernetes test Job failed"
@@ -297,12 +308,13 @@ pipeline {
                 sh '''
                     mkdir -p "$WORKSPACE/allure-results"
 
-                    echo "Collecting Allure results from Kubernetes PVC..."
+                    echo "Collecting Allure results from Kubernetes PVC"
 
                     kubectl wait \
                         --for=condition=Ready \
                         "pod/$ALLURE_READER_POD" \
-                        --timeout=120s
+                        --timeout=120s \
+                        || echo "Warning: Reader Pod is not Ready"
 
                     kubectl cp \
                         "default/$ALLURE_READER_POD:/allure-results/." \
