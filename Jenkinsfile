@@ -1,8 +1,17 @@
 
-    pipeline {
+pipeline {
+    agent any
 
-        agent any
-        parameters {
+    environment {
+        KUBECONFIG = '/var/jenkins_home/kubeconfig'
+        DOCKERHUB_IMAGE = 'abhijitbhushan/hybrid-automation'
+
+        // Change this only if metadata.name in
+        // allure-reader-pod.yaml is different.
+        ALLURE_READER_POD = 'allure-reader'
+    }
+
+    parameters {
         choice(
             name: 'ENV',
             choices: ['AUTO', 'qa', 'staging', 'prod'],
@@ -16,212 +25,305 @@
         )
     }
 
-        stages {
+    stages {
 
-            stage('Checkout') {
-                steps {
-                    echo 'Repository checkout successful'
-                }
-            }
-
-            stage('Pipeline Verification') {
-                steps {
-                    echo 'Jenkins pipeline is running successfully'
-                }
-            }
-
-            stage('Resolve Pipeline Strategy') {
-        steps {
-            script {
-                def branch = env.BRANCH_NAME
-                def effectiveEnv = 'qa'
-                def effectiveTestType = 'smoke'
-
-                if (branch == 'main') {
-                    effectiveEnv = 'staging'
-                    effectiveTestType = 'release-verification'
-                } else if (branch.startsWith('release/')) {
-                    effectiveEnv = 'staging'
-                    effectiveTestType = 'regression'
-                } else if (branch == 'develop') {
-                    effectiveEnv = 'qa'
-                    effectiveTestType = 'smoke'
-                }
-
-                if (params.ENV != 'AUTO') {
-                    effectiveEnv = params.ENV
-                }
-
-                if (params.TEST_TYPE != 'AUTO') {
-                    effectiveTestType = params.TEST_TYPE
-                }
-
-                env.EFFECTIVE_ENV = effectiveEnv
-                env.EFFECTIVE_TEST_TYPE = effectiveTestType
-
-                echo "Branch: ${branch}"
-                echo "Environment: ${env.EFFECTIVE_ENV}"
-                echo "Test Type: ${env.EFFECTIVE_TEST_TYPE}"
+        stage('Checkout') {
+            steps {
+                checkout scm
+                echo 'Repository checkout successful'
             }
         }
-    }
 
-            stage('Docker Environment Check') {
-                steps {
-                    sh 'docker version'
+        stage('Pipeline Verification') {
+            steps {
+                echo 'Jenkins pipeline is running successfully'
+            }
+        }
+
+        stage('Resolve Pipeline Strategy') {
+            steps {
+                script {
+                    def branch = env.BRANCH_NAME ?: env.GIT_BRANCH ?: 'develop'
+                    def effectiveEnv = 'qa'
+                    def effectiveTestType = 'smoke'
+
+                    if (branch == 'main') {
+                        effectiveEnv = 'staging'
+                        effectiveTestType = 'release-verification'
+                    } else if (branch.startsWith('release/')) {
+                        effectiveEnv = 'staging'
+                        effectiveTestType = 'regression'
+                    } else if (branch == 'develop') {
+                        effectiveEnv = 'qa'
+                        effectiveTestType = 'smoke'
+                    }
+
+                    if (params.ENV != 'AUTO') {
+                        effectiveEnv = params.ENV
+                    }
+
+                    if (params.TEST_TYPE != 'AUTO') {
+                        effectiveTestType = params.TEST_TYPE
+                    }
+
+                    env.EFFECTIVE_ENV = effectiveEnv
+                    env.EFFECTIVE_TEST_TYPE = effectiveTestType
+
+                    echo "Branch: ${branch}"
+                    echo "Environment: ${env.EFFECTIVE_ENV}"
+                    echo "Test Type: ${env.EFFECTIVE_TEST_TYPE}"
                 }
             }
+        }
 
-            stage('Build Image') {
-                steps {
-                    sh 'docker build -t automation-image ./api-automation'
-                }
+        stage('Docker Environment Check') {
+            steps {
+                sh 'docker version'
             }
-            stage('Tag image'){
-                steps {
-                    script{
-                        env.DOCKERHUB_IMAGE='abhijitbhushan/hybrid-automation'
-                        env.IMAGE_TAG=env.BUILD_NUMBER
+        }
 
-                        sh'''
+        stage('Build Image') {
+            steps {
+                sh 'docker build -t automation-image ./api-automation'
+            }
+        }
+
+        stage('Tag Image') {
+            steps {
+                script {
+                    env.IMAGE_TAG = env.BUILD_NUMBER
+
+                    sh '''
                         docker tag automation-image \
-                        "${DOCKERHUB_IMAGE}:${IMAGE_TAG}"
-                        '''
-                        echo "Image tagged as: $DOCKERHUB_IMAGE:$IMAGE_TAG"
-                    }
+                            "${DOCKERHUB_IMAGE}:${IMAGE_TAG}"
+                    '''
+
+                    echo "Image tagged: ${DOCKERHUB_IMAGE}:${IMAGE_TAG}"
                 }
             }
-            stage('Push image to repo'){
-                steps{
-                    withCredentials([usernamePassword(
-                        credentialsId:'dockerhub-credentials',
-                        usernameVariable:'DOCKERHUB_USERNAME',
-                        passwordVariable:'DOCKERHUB_TOKEN'
-                    )]) {
-                        sh '''
+        }
+
+        stage('Push Image to Docker Hub') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'dockerhub-credentials',
+                        usernameVariable: 'DOCKERHUB_USERNAME',
+                        passwordVariable: 'DOCKERHUB_TOKEN'
+                    )
+                ]) {
+                    sh '''
                         set +x
-                        echo "$DOCKERHUB_TOKEN"|docker login \
-                        -u "$DOCKERHUB_USERNAME" \
-                        --password-stdin
-                        docker push "$DOCKERHUB_IMAGE:$IMAGE_TAG"
-                        docker logout
-                        '''
 
-                    }
+                        echo "$DOCKERHUB_TOKEN" | docker login \
+                            -u "$DOCKERHUB_USERNAME" \
+                            --password-stdin
+
+                        docker push "${DOCKERHUB_IMAGE}:${IMAGE_TAG}"
+
+                        docker logout
+                    '''
                 }
             }
+        }
 
-            stage('Verify Credential') {
-    steps {
-        withCredentials([usernamePassword(
-            credentialsId: 'demo-api-credentials',
-            usernameVariable: 'API_USERNAME',
-            passwordVariable: 'API_PASSWORD'
-        )]) {
-            sh '''
-                docker run --rm \
-                    -e API_USERNAME \
-                    -e API_PASSWORD \
-                    automation-image \
-                    python -c "import os; assert os.getenv('API_USERNAME'); assert os.getenv('API_PASSWORD'); print('Credentials available inside Docker')"
-            '''
+        stage('Create Kubernetes API Secret') {
+            steps {
+                withCredentials([
+                    usernamePassword(
+                        credentialsId: 'demo-api-credentials',
+                        usernameVariable: 'API_USERNAME',
+                        passwordVariable: 'API_PASSWORD'
+                    )
+                ]) {
+                    sh '''
+                        set +x
+
+                        kubectl create secret generic demo-api-credentials \
+                            --from-literal=API_USERNAME="$API_USERNAME" \
+                            --from-literal=API_PASSWORD="$API_PASSWORD" \
+                            --dry-run=client \
+                            -o yaml |
+                        kubectl apply -f -
+                    '''
+                }
+            }
+        }
+
+        stage('Prepare Kubernetes Job') {
+            steps {
+                script {
+                    env.K8S_JOB = "qa-smoke-tests-${env.BUILD_NUMBER}"
+                }
+
+                sh '''
+                    case "$EFFECTIVE_TEST_TYPE" in
+                        smoke)
+                            PYTEST_MARKER="-m smoke"
+                            ;;
+                        regression)
+                            PYTEST_MARKER="-m regression"
+                            ;;
+                        release-verification)
+                            PYTEST_MARKER=""
+                            ;;
+                        *)
+                            echo "Unsupported test type: $EFFECTIVE_TEST_TYPE"
+                            exit 2
+                            ;;
+                    esac
+
+                    # Clear previous Allure results from the PVC
+                    kubectl wait \
+                        --for=condition=Ready \
+                        "pod/$ALLURE_READER_POD" \
+                        --timeout=120s
+
+                    kubectl exec "$ALLURE_READER_POD" -- \
+                        sh -c 'rm -rf /allure-results/*'
+
+                    # Render the Kubernetes Job template
+                    sed \
+                        -e "s|\\\${BUILD_NUMBER}|${BUILD_NUMBER}|g" \
+                        -e "s|\\\${IMAGE_TAG}|${IMAGE_TAG}|g" \
+                        -e "s|\\\${EFFECTIVE_ENV}|${EFFECTIVE_ENV}|g" \
+                        -e "s|\\\${PYTEST_MARKER}|${PYTEST_MARKER}|g" \
+                        infrastructure/kubernetes/test-job.yaml \
+                        > test-job-rendered.yaml
+
+                    echo "Applying Kubernetes Job: $K8S_JOB"
+
+                    kubectl apply -f test-job-rendered.yaml
+                '''
+            }
+        }
+
+        stage('Verify Kubernetes Image Pull') {
+            steps {
+                sh '''
+                    echo "Waiting for Kubernetes image pull..."
+
+                    for i in $(seq 1 60); do
+                        POD_NAME=$(kubectl get pods \
+                            -l job-name="$K8S_JOB" \
+                            -o jsonpath='{.items[0].metadata.name}' \
+                            2>/dev/null)
+
+                        if [ -n "$POD_NAME" ]; then
+                            IMAGE_ID=$(kubectl get pod "$POD_NAME" \
+                                -o jsonpath='{.status.containerStatuses[0].imageID}' \
+                                2>/dev/null)
+
+                            if [ -n "$IMAGE_ID" ]; then
+                                echo "Image pulled successfully"
+                                echo "$IMAGE_ID"
+                                exit 0
+                            fi
+
+                            REASON=$(kubectl get pod "$POD_NAME" \
+                                -o jsonpath='{.status.containerStatuses[0].state.waiting.reason}' \
+                                2>/dev/null)
+
+                            if [ "$REASON" = "ErrImagePull" ] || \
+                               [ "$REASON" = "ImagePullBackOff" ]; then
+                                kubectl describe pod "$POD_NAME"
+                                exit 1
+                            fi
+                        fi
+
+                        sleep 3
+                    done
+
+                    echo "Image pull verification timed out"
+                    kubectl get pods -l job-name="$K8S_JOB"
+                    kubectl describe pod "$POD_NAME"
+                    exit 1
+                '''
+            }
+        }
+
+        stage('Verify Kubernetes Pod Running') {
+            steps {
+                sh '''
+                    POD_NAME=$(kubectl get pods \
+                        -l job-name="$K8S_JOB" \
+                        -o jsonpath='{.items[0].metadata.name}')
+
+                    echo "Kubernetes Pod: $POD_NAME"
+
+                    kubectl wait \
+                        --for=condition=Ready \
+                        "pod/$POD_NAME" \
+                        --timeout=180s
+
+                    kubectl get pod "$POD_NAME" -o wide
+                '''
+            }
+        }
+
+        stage('Execute API Tests in Kubernetes') {
+            steps {
+                sh '''
+                    set +e
+
+                    kubectl wait \
+                        --for=condition=complete \
+                        "job/$K8S_JOB" \
+                        --timeout=20m
+
+                    JOB_EXIT_CODE=$?
+
+                    echo "Kubernetes test logs:"
+                    kubectl logs "job/$K8S_JOB" --all-containers=true
+
+                    if [ "$JOB_EXIT_CODE" -ne 0 ]; then
+                        echo "Kubernetes test Job failed"
+
+                        kubectl describe job "$K8S_JOB"
+                        kubectl get pods -l job-name="$K8S_JOB"
+
+                        exit "$JOB_EXIT_CODE"
+                    fi
+
+                    echo "Kubernetes test Job completed successfully"
+                '''
+            }
         }
     }
-}
-
-            
-    stage('Run API Tests') {
-        steps {
-            sh '''
-                rm -rf "$WORKSPACE/allure-results"
-                mkdir -p "$WORKSPACE/allure-results"
-
-                CONTAINER_NAME="api-test-${BUILD_NUMBER}"
-
-                # Select pytest suite
-                case "$EFFECTIVE_TEST_TYPE" in
-                    smoke)
-                        PYTEST_MARKER="-m smoke"
-                        ;;
-                    regression)
-                        PYTEST_MARKER="-m regression"
-                        ;;
-                    release-verification)
-                        PYTEST_MARKER=""
-                        ;;
-                    *)
-                        echo "Unsupported test type: $EFFECTIVE_TEST_TYPE"
-                        exit 2
-                        ;;
-                esac
-
-                # Ensure cleanup even if the shell exits unexpectedly
-                trap 'docker rm -f "$CONTAINER_NAME" >/dev/null 2>&1 || true' EXIT
-
-                # Create test container
-                docker create \
-                    --name "$CONTAINER_NAME" \
-                    -e EFFECTIVE_ENV \
-                    automation-image \
-                    python -m pytest \
-                    --env "$EFFECTIVE_ENV" \
-                    $PYTEST_MARKER \
-                    --ignore=test_kafka_consumer_integration.py \
-                    --alluredir=/allure-results
-
-                set +e
-
-                # Run tests and capture the original pytest exit code
-                docker start -a "$CONTAINER_NAME"
-                TEST_EXIT_CODE=$?
-
-                # Copy Allure results even when tests fail
-                docker cp \
-                    "$CONTAINER_NAME:/allure-results/." \
-                    "$WORKSPACE/allure-results/"
-                COPY_EXIT_CODE=$?
-
-                # Explicit cleanup
-                docker rm -f "$CONTAINER_NAME"
-                CLEANUP_EXIT_CODE=$?
-
-                # Disable the EXIT trap after explicit cleanup
-                trap - EXIT
-
-                set -e
-
-                # Preserve test failure as the primary failure
-                if [ "$TEST_EXIT_CODE" -ne 0 ]; then
-                    exit "$TEST_EXIT_CODE"
-                fi
-
-                if [ "$COPY_EXIT_CODE" -ne 0 ]; then
-                    exit "$COPY_EXIT_CODE"
-                fi
-
-                if [ "$CLEANUP_EXIT_CODE" -ne 0 ]; then
-                    exit "$CLEANUP_EXIT_CODE"
-                fi
-            '''
-        }
-    }
-        }
-
 
     post {
         always {
-            sh 'mkdir -p /var/jenkins_home/allure-history/hybrid-framework-job'
+            script {
+                sh '''
+                    mkdir -p "$WORKSPACE/allure-results"
 
-            allure(
-                allureVersion: 'allure-report',
-                results: [[path: 'allure-results']],
-                configPath: 'allurerc.json'
-            )
-            archiveArtifacts(
-                artifacts: 'allure-results/**',
-                allowEmptyArchive: true,
-                fingerprint: true
-            )
+                    echo "Collecting Allure results from Kubernetes PVC..."
+
+                    kubectl wait \
+                        --for=condition=Ready \
+                        "pod/$ALLURE_READER_POD" \
+                        --timeout=120s
+
+                    kubectl cp \
+                        "default/$ALLURE_READER_POD:/allure-results/." \
+                        "$WORKSPACE/allure-results/" \
+                        || echo "Warning: Allure result copy failed"
+                '''
+
+                if (fileExists('allure-results')) {
+                    allure(
+                        allureVersion: 'allure-report',
+                        results: [[path: 'allure-results']],
+                        configPath: 'allurerc.json'
+                    )
+
+                    archiveArtifacts(
+                        artifacts: 'allure-results/**',
+                        allowEmptyArchive: true,
+                        fingerprint: true
+                    )
+                }
+            }
         }
     }
-    }
+}
