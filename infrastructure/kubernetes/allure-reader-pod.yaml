@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: allure-results-reader
+  namespace: default
+
+spec:
+  restartPolicy: Never
+
+  containers:
+    - name: reader
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - sleep 3600
+
+      volumeMounts:
+        - name: allure-storage
+          mountPath: /allure-results
+
+  volumes:
+    - name: allure-storage
+      persistentVolumeClaim:
+        claimName: allure-results-pvc
