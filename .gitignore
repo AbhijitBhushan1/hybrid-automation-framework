@@ -24,7 +24,7 @@ reports/
 *.log
 
 # Local databases
-*.db
+*.dbgit add .gitignore
 *.sqlite
 *.sqlite3
 
@@ -32,5 +32,7 @@ reports/
 .DS_Store
 .idea/
 .vscode/
+
+api-automation/minikube-darwin-arm64
 
 # Keep source files under directories named test-data/test_data tracked.
