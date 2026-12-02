@@ -82,9 +82,9 @@ pipeline {
         stage('Build Image') {
             steps {
                 sh '''
-                    docker build \
-                        -t automation-image \
-                        ./api-automation
+                    DOCKER_BUILDKIT=1 docker build \
+                       -t automation-image \
+                       ./api-automation
                 '''
             }
         }
