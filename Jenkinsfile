@@ -80,11 +80,14 @@ pipeline {
         }
 
         stage('Build Image') {
+            environment {
+                DOCKER_BUILDKIT = '1'
+            }
             steps {
                 sh '''
-                    DOCKER_BUILDKIT=1 docker build \
-                       -t automation-image \
-                       ./api-automation
+                    docker build \\
+                        -t automation-image \\
+                        ./api-automation
                 '''
             }
         }
