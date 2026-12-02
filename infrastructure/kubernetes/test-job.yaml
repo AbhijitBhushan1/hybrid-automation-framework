@@ -1,0 +1,54 @@
+
+apiVersion: batch/v1
+kind: Job
+
+metadata:
+  name: qa-smoke-tests-${BUILD_NUMBER}
+  namespace: default
+
+spec:
+  backoffLimit: 0
+
+  template:
+    metadata:
+      labels:
+        app: qa-smoke-tests
+
+    spec:
+      restartPolicy: Never
+
+      imagePullSecrets:
+        - name: dockerhub-pull-secret
+
+      containers:
+        - name: api-tests
+          image: abhijitbhushan/hybrid-automation:${IMAGE_TAG}
+          imagePullPolicy: Always
+          workingDir: /app
+
+          env:
+            - name: TEST_ENV
+              value: "${EFFECTIVE_ENV}"
+            - name: PYTEST_MARKER
+              value: "${PYTEST_MARKER}"
+
+          volumeMounts:
+            - name: allure-storage
+              mountPath: /allure-results
+
+          command:
+            - /bin/sh
+            - -c
+
+          args:
+            - |
+              python3 -m pytest \
+                --env "$TEST_ENV" \
+                $PYTEST_MARKER \
+                --ignore=test_kafka_consumer_integration.py \
+                --alluredir=/allure-results
+
+      volumes:
+        - name: allure-storage
+          persistentVolumeClaim:
+            claimName: allure-results-pvc
